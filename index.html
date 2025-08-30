@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sflickcraft - Minecraft em HTML</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            overflow: hidden;
+            background-color: #1a1a1a;
+        }
+        
+        /* Tela de carregamento */
+        #loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1a2a6c, #3a6186);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: opacity 1s ease-out;
+        }
+        
+        .loading-title {
+            font-size: 4rem;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 3px 3px 0 #000, 6px 6px 0 #3a6186;
+            margin-bottom: 2rem;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+        }
+        
+        .loading-subtitle {
+            color: #fff;
+            font-size: 1.5rem;
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+        
+        .loading-bar-container {
+            width: 400px;
+            height: 30px;
+            background-color: #2c3e50;
+            border-radius: 5px;
+            border: 2px solid #1a2a6c;
+            overflow: hidden;
+            margin-bottom: 2rem;
+        }
+        
+        .loading-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #3498db, #2ecc71);
+            transition: width 0.5s ease;
+        }
+        
+        .loading-tip {
+            color: #ecf0f1;
+            font-size: 1.2rem;
+            max-width: 600px;
+            text-align: center;
+            margin-top: 1rem;
+        }
+        
+        .pixel-art {
+            display: flex;
+            margin-bottom: 2rem;
+        }
+        
+        .pixel {
+            width: 20px;
+            height: 20px;
+            margin: 2px;
+        }
+        
+        /* Jogo */
+        #game-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+        }
+        
+        #ui {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            display: flex;
+            gap: 10px;
+            z-index: 10;
+        }
+        
+        .block-type {
+            width: 40px;
+            height: 40px;
+            border: 2px solid transparent;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+        }
+        
+        .block-type.selected {
+            border-color: white;
+        }
+        
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 18px;
+            pointer-events: none;
+            text-align: center;
+            z-index: 10;
+        }
+        
+        #instructions {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 15px;
+            border-radius: 5px;
+            max-width: 300px;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+    <!-- Tela de carregamento -->
+    <div id="loading-screen">
+        <h1 class="loading-title">Sflickcraft</h1>
+        <p class="loading-subtitle">Carregando mundo procedural...</p>
+        
+        <div class="pixel-art">
+            <div class="pixel" style="background-color: #8B4513;"></div>
+            <div class="pixel" style="background-color: #228B22;"></div>
+            <div class="pixel" style="background-color: #1E90FF;"></div>
+            <div class="pixel" style="background-color: #FFD700;"></div>
+            <div class="pixel" style="background-color: #808080;"></div>
+        </div>
+        
+        <div class="loading-bar-container">
+            <div class="loading-bar" id="loading-bar"></div>
+        </div>
+        
+        <p class="loading-tip">Dica: Use o botão direito do mouse para colocar blocos e o esquerdo para removê-los</p>
+    </div>
+
+    <!-- Jogo -->
+    <div id="game-container">
+        <div id="crosshair">+</div>
+        <div id="ui">
+            <div class="block-type selected" style="background-color: #8B4513;" data-type="terra">T</div>
+            <div class="block-type" style="background-color: #808080;" data-type="pedra">P</div>
+            <div class="block-type" style="background-color: #228B22;" data-type="grama">G</div>
+            <div class="block-type" style="background-color: #1E90FF;" data-type="agua">A</div>
+            <div class="block-type" style="background-color: #FFD700;" data-type="ouro">O</div>
+        </div>
+        <div id="instructions">
+            <h2>Como Jogar</h2>
+            <p>WASD: Mover</p>
+            <p>Mouse: Olhar ao redor</p>
+            <p>Clique Esquerdo: Remover bloco</p>
+            <p>Clique Direito: Colocar bloco</p>
+            <p>Espaço: Pular</p>
+            <p>Escape: Libertar mouse</p>
+        </div>
+    </div>
+
+    <!-- Three.js e bibliotecas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.min.js"></script>
+
+    <script>
+        // Simular carregamento
+        document.addEventListener('DOMContentLoaded', function() {
+            const loadingBar = document.getElementById('loading-bar');
+            const loadingScreen = document.getElementById('loading-screen');
+            const gameContainer = document.getElementById('game-container');
+            
+            let progress = 0;
+            const loadingInterval = setInterval(() => {
+                progress += Math.random() * 10;
+                if (progress > 100) progress = 100;
+                loadingBar.style.width = progress + '%';
+                
+                if (progress === 100) {
+                    clearInterval(loadingInterval);
+                    setTimeout(() => {
+                        loadingScreen.style.opacity = '0';
+                        setTimeout(() => {
+                            loadingScreen.style.display = 'none';
+                            gameContainer.style.display = 'block';
+                            initGame();
+                        }, 1000);
+                    }, 500);
+                }
+            }, 200);
+        });
+
+        function initGame() {
+            // Variáveis principais do jogo
+            let camera, scene, renderer, controls;
+            let raycaster, pointer;
+            let objects = [];
+            let blockType = 'terra';
+            const clock = new THREE.Clock();
+
+            // Mundo de blocos
+            const worldSize = 16;
+            const worldHeight = 8;
+            let world = [];
+
+            // Inicializar o mundo
+            function initWorld() {
+                for (let x = 0; x < worldSize; x++) {
+                    world[x] = [];
+                    for (let y = 0; y < worldHeight; y++) {
+                        world[x][y] = [];
+                        for (let z = 0; z < worldSize; z++) {
+                            // Gerar terreno básico
+                            if (y === 0) {
+                                world[x][y][z] = 'pedra';
+                            } else if (y === 1) {
+                                world[x][y][z] = 'terra';
+                            } else if (y === 2 && Math.random() > 0.7) {
+                                world[x][y][z] = 'grama';
+                            } else if (y > 5 && Math.random() > 0.95) {
+                                world[x][y][z] = 'ouro';
+                            } else {
+                                world[x][y][z] = null;
+                            }
+                        }
+                    }
+                }
+                
+                // Adicionar água em algumas áreas
+                for (let x = 4; x < 12; x++) {
+                    for (let z = 4; z < 12; z++) {
+                        if (world[x][2][z] === 'grama') {
+                            world[x][2][z] = 'agua';
+                        }
+                    }
+                }
+            }
+
+            // Inicializar a cena do jogo
+            function init() {
+                // Configurar cena, câmera e renderizador
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x87CEEB);
+                scene.fog = new THREE.Fog(0x87CEEB, 10, 20);
+
+                camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.set(8, 10, 8);
+                camera.lookAt(0, 0, 0);
+
+                renderer = new THREE.WebGLRenderer({ antialias: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.shadowMap.enabled = true;
+                document.getElementById('game-container').appendChild(renderer.domElement);
+
+                // Configurar iluminação
+                const ambientLight = new THREE.AmbientLight(0x606060);
+                scene.add(ambientLight);
+
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                directionalLight.position.set(1, 1, 0.5).normalize();
+                directionalLight.castShadow = true;
+                scene.add(directionalLight);
+
+                // Configurar controles de ponteiro
+                controls = new THREE.PointerLockControls(camera, document.body);
+                scene.add(controls.getObject());
+
+                // Configurar raycaster para detecção de colisão com blocos
+                raycaster = new THREE.Raycaster();
+                pointer = new THREE.Vector2();
+
+                // Inicializar mundo e criar geometria
+                initWorld();
+                generateWorldGeometry();
+
+                // Adicionar evento de clique para bloquear o ponteiro
+                document.addEventListener('click', () => {
+                    if (!controls.isLocked) {
+                        controls.lock();
+                    }
+                });
+
+                controls.addEventListener('lock', () => {
+                    document.getElementById('instructions').style.display = 'none';
+                });
+
+                controls.addEventListener('unlock', () => {
+                    document.getElementById('instructions').style.display = 'block';
+                });
+
+                // Adicionar eventos de clique do mouse
+                document.addEventListener('mousedown', onMouseClick);
+                
+                // Adicionar eventos de seleção de tipo de bloco
+                document.querySelectorAll('.block-type').forEach(el => {
+                    el.addEventListener('click', () => {
+                        document.querySelectorAll('.block-type').forEach(e => e.classList.remove('selected'));
+                        el.classList.add('selected');
+                        blockType = el.getAttribute('data-type');
+                    });
+                });
+
+                // Configurar redimensionamento da janela
+                window.addEventListener('resize', onWindowResize);
+
+                // Iniciar animação
+                animate();
+            }
+
+            // Gerar geometria do mundo baseado na matriz de blocos
+            function generateWorldGeometry() {
+                // Limpar objetos existentes
+                objects.forEach(obj => scene.remove(obj));
+                objects = [];
+
+                // Materiais para diferentes tipos de blocos
+                const materials = {
+                    'terra': new THREE.MeshLambertMaterial({ color: 0x8B4513 }),
+                    'pedra': new THREE.MeshLambertMaterial({ color: 0x808080 }),
+                    'grama': new THREE.MeshLambertMaterial({ color: 0x228B22 }),
+                    'agua': new THREE.MeshLambertMaterial({ color: 0x1E90FF, transparent: true, opacity: 0.7 }),
+                    'ouro': new THREE.MeshLambertMaterial({ color: 0xFFD700 })
+                };
+
+                // Criar geometria para cada bloco no mundo
+                for (let x = 0; x < worldSize; x++) {
+                    for (let y = 0; y < worldHeight; y++) {
+                        for (let z = 0; z < worldSize; z++) {
+                            const block = world[x][y][z];
+                            if (block) {
+                                const geometry = new THREE.BoxGeometry(1, 1, 1);
+                                const mesh = new THREE.Mesh(geometry, materials[block]);
+                                
+                                mesh.position.set(x, y, z);
+                                mesh.castShadow = true;
+                                mesh.receiveShadow = true;
+                                mesh.userData = { type: block, position: { x, y, z } };
+                                
+                                scene.add(mesh);
+                                objects.push(mesh);
+                            }
+                        }
+                    }
+                }
+
+                // Adicionar chão
+                const floorGeometry = new THREE.PlaneGeometry(100, 100);
+                const floorMaterial = new THREE.MeshLambertMaterial({ color: 0x00AA00 });
+                const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+                floor.rotation.x = -Math.PI / 2;
+                floor.position.y = -0.5;
+                floor.receiveShadow = true;
+                scene.add(floor);
+            }
+
+            // Manipular clique do mouse (adicionar/remover blocos)
+            function onMouseClick(event) {
+                if (!controls.isLocked) return;
+
+                raycaster.setFromCamera(pointer, camera);
+                const intersects = raycaster.intersectObjects(objects);
+
+                if (intersects.length > 0) {
+                    const intersect = intersects[0];
+                    
+                    if (event.button === 0) { // Clique esquerdo - remover bloco
+                        const position = intersect.object.userData.position;
+                        world[position.x][position.y][position.z] = null;
+                        generateWorldGeometry();
+                    } else if (event.button === 2) { // Clique direito - adicionar bloco
+                        // Calcular posição do novo bloco
+                        const normal = intersect.face.normal;
+                        const position = intersect.object.userData.position;
+                        const newX = position.x + Math.round(normal.x);
+                        const newY = position.y + Math.round(normal.y);
+                        const newZ = position.z + Math.round(normal.z);
+                        
+                        // Verificar se a posição está dentro dos limites e vazia
+                        if (newX >= 0 && newX < worldSize && 
+                            newY >= 0 && newY < worldHeight && 
+                            newZ >= 0 && newZ < worldSize && 
+                            !world[newX][newY][newZ]) {
+                            
+                            world[newX][newY][newZ] = blockType;
+                            generateWorldGeometry();
+                        }
+                    }
+                }
+            }
+
+            // Atualizar a cada frame
+            function animate() {
+                requestAnimationFrame(animate);
+                
+                if (controls.isLocked) {
+                    const delta = clock.getDelta();
+                    // Simular gravidade e colisão simples aqui
+                }
+                
+                renderer.render(scene, camera);
+            }
+
+            // Manipular redimensionamento da janela
+            function onWindowResize() {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+
+            // Iniciar o jogo
+            init();
+
+            // Prevenir menu de contexto no clique direito
+            document.addEventListener('contextmenu', e => e.preventDefault());
+        }
+    </script>
+</body>
+</html>
